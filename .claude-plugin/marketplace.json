@@ -1,0 +1,11 @@
+{
+  "name": "claudehook",
+  "owner": { "name": "shubhambans" },
+  "plugins": [
+    {
+      "name": "ai-bridge",
+      "source": "./",
+      "description": "Ask Gemini or ChatGPT from inside Claude Code, on your own plans, with no Claude tokens."
+    }
+  ]
+}

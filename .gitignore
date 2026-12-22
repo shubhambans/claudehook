@@ -1,0 +1,7 @@
+# Personal data: what was asked and answered, and which conversations are open
+/history/
+/history-old-format/
+/conversations/
+/workspace/
+*.local.md
+node_modules/

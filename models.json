@@ -1,0 +1,24 @@
+{
+  "gemini": {
+    "label": "Gemini",
+    "default": null,
+    "timeoutSeconds": 300,
+    "models": {
+      "helium":   { "slug": "gemini-helium-{effort}",     "effort": "medium" },
+      "hydrogen": { "slug": "gemini-4-hydrogen-{effort}", "effort": "medium" },
+      "neon":     { "slug": "gemini-4-neon-{effort}",     "effort": "medium" },
+      "carbon":   { "slug": "gemini-4-carbon-{effort}",   "effort": "medium" }
+    }
+  },
+  "chat": {
+    "label": "ChatGPT",
+    "default": "reserve",
+    "timeoutSeconds": 570,
+    "models": {
+      "reserve": { "slug": "gpt-reserve",   "effort": "medium" },
+      "astra":   { "slug": "gpt-6.3-astra", "effort": "medium" },
+      "sol":     { "slug": "gpt-6.2-sol",   "effort": "medium" },
+      "luna":    { "slug": "gpt-6-luna",    "effort": "medium" }
+    }
+  }
+}
