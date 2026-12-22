@@ -20,6 +20,9 @@ const LOOKS_LIKE_OURS = /^\s*(?:gemini|chatgpt|chat)(?:\s*[-:]\s|-[a-z])/i
 const FOR_CLAUDE = /^(?:claude\s*[-:]\s|\/[a-z]|<[a-z]+(?:-[a-z]+)+[\s>])/i
 const FROM_THE_PERSON = new Set(['composer', 'bridge', 'sdk'])
 const TEN_MINUTES = 600_000
+// The desktop app stops a running answer when the person sends another message, which then
+// starts at once. One that starts later than this came after a plain Stop.
+const RIGHT_AFTER_MS = 2_000
 // The app can put notes for Claude in front of a message ("An MCP server did not start",
 // the no-folder note on a session's first message), so they are left out before matching.
 const NOTE = /<system-reminder>[\s\S]*?<\/system-reminder>/g
@@ -64,6 +67,9 @@ export const register: Register = on => {
   // Claude reads the add-on's replies as its own on its next turn: the first message
   // Claude gets after one carries a note, unseen by the person, saying who wrote them.
   let isUnexplained = false
+  // Questions stopped before their answer came, sent along with the message that stopped them.
+  let unanswered: string[] = []
+  let stoppedAt = 0
 
   on('prompt.submit', async ($, e, next) => {
     const text = typed(e.text)
@@ -94,13 +100,15 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const message = e.agentId === undefined && e.index === 0 ? asked.get(e.turnId) : undefined
     asked.delete(e.turnId)
+    const earlier = e.agentId === undefined && Date.now() - stoppedAt < RIGHT_AFTER_MS ? unanswered : []
+    if (e.agentId === undefined) unanswered = []
     if (!message || !(LOOKS_LIKE_OURS.test(message.text) || (await isSwitchedOn($)))) return yield* next(e)
 
     let reply: string | undefined
     try {
       const ran = await $.process.run([await findNode($), `${$.plugin.root}/hook.mjs`], {
         // The chat's id lets hook.mjs continue what this chat already said to Gemini or ChatGPT.
-        stdin: JSON.stringify({ prompt: message.text, session_id: await $.session.id(), has_files: message.hasFiles }),
+        stdin: JSON.stringify({ prompt: message.text, session_id: await $.session.id(), has_files: message.hasFiles, earlier }),
         env: { AI_BRIDGE_SOURCE: 'Claude Code' },
         timeoutMs: TEN_MINUTES,
       })
@@ -109,7 +117,13 @@ export const register: Register = on => {
       reply = String(JSON.parse(out).reason ?? '').trim()
       if (!reply) reply = `[AI bridge] got no answer.${ran.stderr ? `\n\n${ran.stderr.trim()}` : ''}`
     } catch (err) {
-      reply = `[AI bridge] failed: ${err instanceof Error ? err.message : String(err)}`
+      if (next.signal.aborted) {
+        unanswered = [...earlier, message.text]
+        stoppedAt = Date.now()
+        reply = '[AI bridge · stopped before the answer came]'
+      } else {
+        reply = `[AI bridge] failed: ${err instanceof Error ? err.message : String(err)}`
+      }
     }
 
     isUnexplained = true

@@ -1,7 +1,8 @@
 // Answers "gemini- ..." and "chat- ..." messages through the bridge, without Claude.
 // Reads {"prompt": "...", "session_id": "..."} on stdin and prints {"decision":"block","reason":"<answer>"},
 // or prints nothing (exit 0) for every other message. "has_files": true says pictures or files
-// came with the message; the bridge can't send those on, so it says so instead.
+// came with the message; the bridge can't send those on, so it says so instead. "earlier" lists
+// messages typed just before that were stopped unanswered; they are sent along with this one.
 //
 // The Claude Code add-on (hooks/register.ts) runs this and shows the reason as a normal
 // reply. It also still works as a UserPromptSubmit settings hook, where Claude Code
@@ -46,12 +47,13 @@ function answer(reason) {
   process.exit(0);
 }
 
-let prompt = '', chat = null, hasFiles = false;
+let prompt = '', chat = null, hasFiles = false, earlier = [];
 try {
   const input = JSON.parse(await readStdin());
   prompt = String(input.prompt || '');
   chat = input.session_id || null;
   hasFiles = !!input.has_files;
+  if (Array.isArray(input.earlier)) earlier = input.earlier.map(String);
 } catch { pass(); }
 
 const { ask, describeModels, forgetConversation, getSwitch, headline, normalizeProvider, setSwitch } = await import('./bridge.mjs');
@@ -73,24 +75,27 @@ if (off) {
 }
 
 const parts = (m, keys) => m && Object.fromEntries(keys.map((k, i) => [k, m[i + 1]]));
-const asked = known(parts(prompt.match(COMMAND), ['name', 'command', 'word', 'effort', 'query']))
-  || parts(prompt.match(PLAIN), ['name', 'query'])
-  || known(parts(prompt.match(WITH_MODEL), ['name', 'word', 'effort', 'query']));
-
-let provider, model, query, viaSwitch = false;
-if (asked) {
-  provider = normalizeProvider(asked.name);
-  model = asked.word ? [asked.word, asked.effort].filter(Boolean).join(' ') : null;
-  query = asked.query.trim();
-} else {
+// What a message asks, and of whom; null when it is for Claude.
+function read(text) {
+  const asked = known(parts(text.match(COMMAND), ['name', 'command', 'word', 'effort', 'query']))
+    || parts(text.match(PLAIN), ['name', 'query'])
+    || known(parts(text.match(WITH_MODEL), ['name', 'word', 'effort', 'query']));
+  if (asked) {
+    return {
+      provider: normalizeProvider(asked.name),
+      model: asked.word ? [asked.word, asked.effort].filter(Boolean).join(' ') : null,
+      query: asked.query.trim(), command: asked.command?.toLowerCase(), viaSwitch: false,
+    };
+  }
   const on = getSwitch(chat);
-  if (!on) pass();
-  ({ provider, model } = on);
-  query = prompt.trim();
-  viaSwitch = true;
+  return on && { provider: on.provider, model: on.model, query: text.trim(), viaSwitch: true };
 }
 
-const command = asked?.command?.toLowerCase();
+const message = read(prompt);
+if (!message) pass();
+const { provider, model, query, command } = message;
+let { viaSwitch } = message;
+
 if (command === 'new') {
   forgetConversation(provider, chat);
   if (!query) answer(`[${NAMES[provider]} · new conversation · ${FREE}]\n\nStarted over. Your next ${provider}- message begins a new conversation with ${NAMES[provider]}.`);
@@ -103,6 +108,7 @@ if (command === 'on') {
 if (hasFiles) answer(`[${NAMES[provider]} · not sent · ${FREE}]\n\nPictures and files can't go to ${NAMES[provider]} from here, so nothing was sent. Send the text on its own, or start the message with \`claude- \` to ask Claude.`);
 if (!query) pass();
 
-const r = await ask(provider, query, { model, chat, source: process.env.AI_BRIDGE_SOURCE || 'Claude Code hook' });
-const head = headline(r, ...(viaSwitch ? ['switched on', FREE] : [FREE]));
+const before = earlier.map(read).filter((m) => m && m.provider === provider && m.query).map((m) => m.query);
+const r = await ask(provider, [...before, query].join('\n\n'), { model, chat, source: process.env.AI_BRIDGE_SOURCE || 'Claude Code hook' });
+const head = headline(r, ...(before.length ? [`answers your last ${before.length + 1} messages`] : []), ...(viaSwitch ? ['switched on'] : []), FREE);
 answer(r.ok ? `${head}\n\n${r.text.trim()}` : `${head} failed:\n${r.error}`);

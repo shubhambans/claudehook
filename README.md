@@ -55,6 +55,7 @@ Built and tested on Windows 11. macOS and Linux are supported in the code but ha
 
 - **Tokens:** Claude Code itself spends a tiny amount once per chat (about $0.0001) to name it in the sidebar. The answers use none.
 - **While Claude is working,** a `chat-` or `gemini-` message joins Claude's current reply, so Claude reads it and passes it on. That uses Claude tokens.
+- **Sending another message before the answer comes** stops the first one, and both are answered together.
 - **Pictures and files** can't be sent to Gemini or ChatGPT. The bridge says so and sends nothing.
 - **Slash commands and app notifications** always go to Claude, also while switched on.
 - **Limits:** Gemini may only answer and search the web. ChatGPT runs read-only in an empty folder. Neither can change your files. Gemini questions can be up to 30,000 characters.
