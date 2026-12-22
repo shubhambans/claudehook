@@ -19,6 +19,7 @@
 //   chat-off                      back to Claude (gemini-off does the same)
 //   both- <question>              ChatGPT and Gemini, side by side; also both-new, both-on, both-off
 //   claude- <question>            while switched on: this one message goes to Claude
+//   switch to hydrogen high       while switched on: same as gemini-on-hydrogen-high
 //
 // Messages with the same session_id continue one conversation per provider.
 //
@@ -36,6 +37,8 @@ const COMMAND = new RegExp(`^\\s*(gemini|chatgpt|chat)-(new|on)(?:-([a-z][a-z0-9
 // nothing else counts. It always uses the default models.
 const BOTH = /^\s*both-(?:(new|on)(?:\s*[.!]?\s*$|\s+)|\s+)([\s\S]*)$/i;
 const OFF = /^\s*(?:gemini|chatgpt|chat|both)-off(?:\s*[.:!]?\s*$|\s*:?\s+(?=\S))/i;
+// The whole message has to be this, so "switch to neon lights in the kitchen?" stays a question.
+const SWITCH_TO = new RegExp(`^\\s*(?:switch|change)\\s+(?:back\\s+)?to\\s+(?:(gemini|chatgpt|chat)\\s+)?([a-z][a-z0-9.]*?)(?:[\\s-]+(${EFFORT}))?\\s*[.!]?\\s*$`, 'i');
 const FOR_CLAUDE = /^\s*claude\s*[-:]\s/i;
 
 async function readStdin() {
@@ -66,6 +69,22 @@ const each = (provider) => (provider === 'both' ? ['chat', 'gemini'] : [provider
 const FREE = 'no Claude tokens';
 // Only the bridge's own model names count, so "gemini-powered apps ..." is not for the bridge.
 const known = (m) => m && (!m.word || describeModels()[normalizeProvider(m.name)].models.includes(m.word.toLowerCase())) ? m : null;
+
+// Said in words while switched on: "switch to hydrogen high" is gemini-on-hydrogen-high,
+// "switch to gemini" is gemini-on, "switch to claude" is chat-off.
+function inCommands(text) {
+  const m = text.match(SWITCH_TO);
+  if (!m || !getSwitch(chat)) return text;
+  const [, name, word, effort] = m;
+  if (!name && !effort) {
+    if (/^claude$/i.test(word)) return 'chat-off';
+    if (/^both$/i.test(word) || normalizeProvider(word)) return `${normalizeProvider(word) || 'both'}-on`;
+  }
+  const models = describeModels();
+  const provider = ['chat', 'gemini'].find((p) => (!name || normalizeProvider(name) === p) && models[p].models.includes(word.toLowerCase()));
+  return provider ? [provider, 'on', word, effort].filter(Boolean).join('-') : text;
+}
+prompt = inCommands(prompt);
 
 if (FOR_CLAUDE.test(prompt)) pass();
 
@@ -110,7 +129,10 @@ if (command === 'new') {
 if (command === 'on') {
   if (!setSwitch(chat, { provider, model })) answer(`[${NAMES[provider]} · ${FREE}]\n\nCould not switch: this chat's settings could not be saved. Keep using ${provider}- in front of your messages.`);
   viaSwitch = true;
-  if (!query) answer(`[${NAMES[provider]} · switched on · ${FREE}]\n\nOn. Everything you type in this chat now goes to ${NAMES[provider]}${model ? ` (${model})` : ''}, no prefix needed.\n\n- \`${provider}-off\` goes back to Claude.\n- \`claude- <question>\` asks Claude just once.`);
+  const models = describeModels()[provider];
+  const other = models?.models.find((m) => m !== (model?.split(' ')[0].toLowerCase() || models.default));
+  const pick = other ? `\n- \`switch to ${other} high\` picks another model (${models.models.join(', ')}).` : '';
+  if (!query) answer(`[${NAMES[provider]} · switched on · ${FREE}]\n\nOn. Everything you type in this chat now goes to ${NAMES[provider]}${model ? ` (${model})` : ''}, no prefix needed.\n\n- \`${provider}-off\` goes back to Claude.\n- \`claude- <question>\` asks Claude just once.${pick}`);
 }
 if (hasFiles) answer(`[${NAMES[provider]} · not sent · ${FREE}]\n\nPictures and files can't go to ${NAMES[provider]} from here, so nothing was sent. Send the text on its own, or start the message with \`claude- \` to ask Claude.`);
 if (!query) pass();

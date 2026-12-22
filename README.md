@@ -38,6 +38,7 @@ Start a new Claude Code chat and type `chat- hello` or `gemini- hello`. It works
 | `chat-off`, `gemini-off`, `both-off` | Back to Claude. |
 | `claude- <question>` | While switched on: this one message goes to Claude. |
 | `chat-new`, `gemini-new`, `both-new` | Start a new conversation. Add a question to ask it right away. |
+| `switch to hydrogen high` | While switched on: pick another model. `switch to gemini` and `switch to claude` work too. |
 | `chat-astra <question>` | Pick a model. Add an effort with `chat-astra-high <question>`. |
 | `/chat <question>`, `/gemini <question>` | Claude passes the question on, with any context it needs from your chat. This uses some Claude tokens. |
 

@@ -86,6 +86,19 @@ test('the switch turns on and off, and claude- still reaches Claude', async () =
   }
 });
 
+test('"switch to ..." changes the model while switched on, and only then', async () => {
+  const pc = computer();
+  assert.equal(await pc.say('switch to gemini hydrogen high'), null);
+  assert.match(await pc.say('gemini-on'), /`switch to helium high` picks another model \(helium, hydrogen, neon, carbon\)/);
+  assert.match(await pc.say('switch to gemini hydrogen high'), /now goes to Gemini \(hydrogen high\)/);
+  assert.match(await pc.say('Switch to astra.'), /now goes to ChatGPT \(astra\)/);
+  assert.match(await pc.say('change to both'), /now goes to ChatGPT and Gemini,/);
+  assert.match(await pc.say('switch to gemini'), /now goes to Gemini,/);
+  assert.match(await pc.say('switch to hydrogen or neon?', { has_files: true }), /not sent/, 'a question stays a question');
+  assert.match(await pc.say('switch back to claude'), /switched off/);
+  assert.equal(await pc.say('switch to gemini'), null);
+});
+
 test('answers, and continues the same conversation', answers, async () => {
   const pc = computer();
   assert.match(await pc.say('chat- one'), /^\[ChatGPT · .*no Claude tokens\]\n\nChatGPT heard: one$/);
