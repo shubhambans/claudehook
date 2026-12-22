@@ -3,5 +3,6 @@
 /history-old-format/
 /conversations/
 /workspace/
+/settings.json
 *.local.md
 node_modules/

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 560" role="img" aria-label="Two messages starting with both-, each answered by ChatGPT and by Gemini, with no Claude tokens used">
+<style>
+text{fill:#eceae4}
+.m,.h{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.m{font-size:15px}
+.h{font-size:13px;fill:#a5a199}
+.a{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:20px;font-weight:600}
+.w{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#a5a199}
+@keyframes b0{0%,1.54%{opacity:0}3.46%,96.15%{opacity:1}100%{opacity:0}}.b0{animation:b0 13.0s linear infinite}
+@keyframes t0{0%,3.85%{transform:scaleX(0);animation-timing-function:steps(51)}16.92%,100%{transform:scaleX(1)}}.t0{transform-origin:308px 0;animation:t0 13.0s infinite}
+@keyframes r0{0%,23.85%{opacity:0}25.77%,96.15%{opacity:1}100%{opacity:0}}.r0{animation:r0 13.0s linear infinite}
+@keyframes b1{0%,43.85%{opacity:0}45.77%,96.15%{opacity:1}100%{opacity:0}}.b1{animation:b1 13.0s linear infinite}
+@keyframes t1{0%,46.15%{transform:scaleX(0);animation-timing-function:steps(24)}53.08%,100%{transform:scaleX(1)}}.t1{transform-origin:553px 0;animation:t1 13.0s infinite}
+@keyframes r1{0%,59.23%{opacity:0}61.15%,96.15%{opacity:1}100%{opacity:0}}.r1{animation:r1 13.0s linear infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="820" height="560" rx="16" fill="#1f1e1c"/>
+<path d="M0 44H820" stroke="#34332f"/>
+<text class="w" x="32" y="28">Claude Code</text>
+<g class="b0"><rect x="290" y="66" width="498" height="42" rx="14" fill="#34332f"/><clipPath id="c0"><rect class="t0" x="308" y="66" width="462" height="42"/></clipPath><text class="m" x="308" y="93" clip-path="url(#c0)" textLength="462"><tspan fill="#e9a178">both-</tspan> Name a coffee shop by the sea. Just the name.</text></g>
+<g class="r0">
+<text class="h" x="32" y="144">[<tspan fill="#7fd1ae">ChatGPT</tspan> · gpt-reserve, medium effort · no Claude tokens]</text><text class="a" x="32" y="174">Tide &amp; Bean</text>
+<path d="M32 194H788" stroke="#3d3b37"/>
+<text class="h" x="32" y="222">[<tspan fill="#8fb8f6">Gemini</tspan> · default model · no Claude tokens]</text><text class="a" x="32" y="252">Salt &amp; Steam</text>
+</g>
+<g class="b1"><rect x="535" y="300" width="253" height="42" rx="14" fill="#34332f"/><clipPath id="c1"><rect class="t1" x="553" y="300" width="217" height="42"/></clipPath><text class="m" x="553" y="327" clip-path="url(#c1)" textLength="217"><tspan fill="#e9a178">both-</tspan> Something shorter.</text></g>
+<g class="r1">
+<text class="h" x="32" y="378">[<tspan fill="#7fd1ae">ChatGPT</tspan> · gpt-reserve, medium effort · message 2 · no Claude tokens]</text><text class="a" x="32" y="408">Drift</text>
+<path d="M32 428H788" stroke="#3d3b37"/>
+<text class="h" x="32" y="456">[<tspan fill="#8fb8f6">Gemini</tspan> · default model · message 2 · no Claude tokens]</text><text class="a" x="32" y="486">Swell</text>
+</g>
+</svg>

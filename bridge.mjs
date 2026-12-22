@@ -6,7 +6,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -16,6 +16,10 @@ const DATA = process.env.AI_BRIDGE_HOME || join(homedir(), 'ai-bridge');
 // Both CLIs run in this empty folder, so they never start inside a project.
 const WORKDIR = join(DATA, 'workspace');
 const WINDOWS = process.platform === 'win32';
+// Apps on macOS and Linux often start with a short PATH that leaves out where agy, codex and the
+// node that an npm-installed codex needs usually are, so those folders are searched as well.
+const PATH = WINDOWS ? null : [process.env.PATH, dirname(process.execPath),
+  join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(delimiter);
 const EFFORTS = { low: 'low', light: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' };
 // Gemini gets the prompt on its command line, which Windows caps at 32,767 characters.
 const MAX_GEMINI_CHARS = 30000;
@@ -82,9 +86,8 @@ export function parseQuery(provider, raw, model) {
 
 function findAgy() {
   if (process.env.AI_BRIDGE_AGY && existsSync(process.env.AI_BRIDGE_AGY)) return process.env.AI_BRIDGE_AGY;
-  const p = WINDOWS
-    ? join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe')
-    : join(homedir(), '.local', 'bin', 'agy');
+  if (!WINDOWS) return 'agy';
+  const p = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe');
   return existsSync(p) ? p : 'agy';
 }
 
@@ -163,7 +166,7 @@ function run(cmd, args, { input, timeoutSeconds, onTick, signal }) {
         stdio: [input == null ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         windowsHide: true,
         detached: !WINDOWS, // its own process group, so killTree can stop the helpers too
-        env: { ...process.env, NO_COLOR: '1' },
+        env: { ...process.env, ...(PATH ? { PATH } : {}), NO_COLOR: '1' },
       });
     } catch (e) {
       return resolve({ code: -1, stdout: '', stderr: String(e?.message || e), timedOut: false, cancelled: false });
@@ -256,9 +259,16 @@ async function runChat(p, opts) {
   return { ok: false, error: why, gone: !!p.resume && /no rollout found/i.test(why) };
 }
 
-// Every question and answer is appended to history/YYYY-MM-DD.jsonl in the data folder,
-// one JSON object per line. Never throws.
+// Off unless settings.json in the data folder says { "saveHistory": true }.
+function savesHistory() {
+  try { return JSON.parse(readFileSync(join(DATA, 'settings.json'), 'utf8').replace(/^\uFEFF/, '')).saveHistory === true; }
+  catch { return false; }
+}
+
+// With saveHistory on, every question and answer is appended to history/YYYY-MM-DD.jsonl in
+// the data folder, one JSON object per line. Never throws.
 function logExchange(p, r, source) {
+  if (!savesHistory()) return;
   try {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');

@@ -1,6 +1,6 @@
 {
   "name": "ai-bridge",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Answers gemini- and chat- messages in Claude Code with Gemini or ChatGPT on your own plans, with no Claude tokens.",
   "author": { "name": "shubhambans" },
   "repository": "https://github.com/shubhambans/claudehook",

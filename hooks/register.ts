@@ -1,6 +1,6 @@
 import type { EngineInterface, Register, TurnStepResult } from 'claude-code'
 
-// Answers "gemini- ..." and "chat- ..." messages with Gemini or ChatGPT, through
+// Answers "gemini- ...", "chat- ..." and "both- ..." messages with Gemini or ChatGPT, through
 // hook.mjs, in place of Claude's reply: the turn's model
 // request is never sent, so it uses no Claude tokens, and the answer shows as an
 // ordinary reply (not the red "A hook blocked your prompt" card a settings hook gets).
@@ -14,7 +14,7 @@ import type { EngineInterface, Register, TurnStepResult } from 'claude-code'
 
 // Where Node.js usually is, for apps that start without the terminal's PATH.
 const NODES = ['node', 'C:/Program Files/nodejs/node.exe', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node']
-const LOOKS_LIKE_OURS = /^\s*(?:gemini|chatgpt|chat)(?:\s*[-:]\s|-[a-z])/i
+const LOOKS_LIKE_OURS = /^\s*(?:(?:gemini|chatgpt|chat)(?:\s*[-:]\s|-[a-z])|both-(?:\s|(?:new|on|off)\b))/i
 // While switched on, these still go to Claude: "claude- ...", slash commands, and messages the
 // app writes itself in the person's name (<ci-monitor-event>, <task-notification>, ...).
 const FOR_CLAUDE = /^(?:claude\s*[-:]\s|\/[a-z]|<[a-z]+(?:-[a-z]+)+[\s>])/i
@@ -30,7 +30,7 @@ const typed = (text: string) => text.replace(NOTE, '').trim()
 const WHO_WROTE_IT =
   'Note from the AI bridge add-on: replies in this conversation that start with "[Gemini · …]" or ' +
   '"[ChatGPT · …]" were written by Gemini or ChatGPT on the user\'s own plans, not by you. The add-on ' +
-  'answered those messages itself (the ones starting with gemini- or chat-, or every message while the ' +
+  'answered those messages itself (the ones starting with gemini-, chat- or both-, or every message while the ' +
   'user had it switched on) and made no request to you. Treat them as Gemini\'s or ChatGPT\'s answers.'
 
 let foundNode: string | undefined

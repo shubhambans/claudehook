@@ -1,4 +1,4 @@
-// Answers "gemini- ..." and "chat- ..." messages through the bridge, without Claude.
+// Answers "gemini- ...", "chat- ..." and "both- ..." messages through the bridge, without Claude.
 // Reads {"prompt": "...", "session_id": "..."} on stdin and prints {"decision":"block","reason":"<answer>"},
 // or prints nothing (exit 0) for every other message. "has_files": true says pictures or files
 // came with the message; the bridge can't send those on, so it says so instead. "earlier" lists
@@ -17,6 +17,7 @@
 //   chat-on                       from now on every message in this chat goes to ChatGPT, no prefix
 //                                 needed; also chat-on <question>, chat-on-astra-high
 //   chat-off                      back to Claude (gemini-off does the same)
+//   both- <question>              ChatGPT and Gemini, side by side; also both-new, both-on, both-off
 //   claude- <question>            while switched on: this one message goes to Claude
 //
 // Messages with the same session_id continue one conversation per provider.
@@ -31,7 +32,10 @@ const WITH_MODEL = new RegExp(`^\\s*(gemini|chatgpt|chat)-([a-z][a-z0-9.]*)(?:-(
 
 // prefix-new or prefix-on, [-model[-effort]], then the question, if any
 const COMMAND = new RegExp(`^\\s*(gemini|chatgpt|chat)-(new|on)(?:-([a-z][a-z0-9.]*)(?:-(${EFFORT}))?)?(?:\\s*[.!]?\\s*$|\\s*:\\s*|\\s+)([\\s\\S]*)$`, 'i');
-const OFF = /^\s*(?:gemini|chatgpt|chat)-off(?:\s*[.:!]?\s*$|\s*:?\s+(?=\S))/i;
+// "both" is an everyday word ("both - please", "both: yes"), so its hyphen must be attached and
+// nothing else counts. It always uses the default models.
+const BOTH = /^\s*both-(?:(new|on)(?:\s*[.!]?\s*$|\s+)|\s+)([\s\S]*)$/i;
+const OFF = /^\s*(?:gemini|chatgpt|chat|both)-off(?:\s*[.:!]?\s*$|\s*:?\s+(?=\S))/i;
 const FOR_CLAUDE = /^\s*claude\s*[-:]\s/i;
 
 async function readStdin() {
@@ -57,7 +61,8 @@ try {
 } catch { pass(); }
 
 const { ask, describeModels, forgetConversation, getSwitch, headline, normalizeProvider, setSwitch } = await import('./bridge.mjs');
-const NAMES = { gemini: 'Gemini', chat: 'ChatGPT' };
+const NAMES = { gemini: 'Gemini', chat: 'ChatGPT', both: 'ChatGPT and Gemini' };
+const each = (provider) => (provider === 'both' ? ['chat', 'gemini'] : [provider]);
 const FREE = 'no Claude tokens';
 // Only the bridge's own model names count, so "gemini-powered apps ..." is not for the bridge.
 const known = (m) => m && (!m.word || describeModels()[normalizeProvider(m.name)].models.includes(m.word.toLowerCase())) ? m : null;
@@ -77,6 +82,8 @@ if (off) {
 const parts = (m, keys) => m && Object.fromEntries(keys.map((k, i) => [k, m[i + 1]]));
 // What a message asks, and of whom; null when it is for Claude.
 function read(text) {
+  const both = text.match(BOTH);
+  if (both) return { provider: 'both', model: null, query: both[2].trim(), command: both[1]?.toLowerCase(), viaSwitch: false };
   const asked = known(parts(text.match(COMMAND), ['name', 'command', 'word', 'effort', 'query']))
     || parts(text.match(PLAIN), ['name', 'query'])
     || known(parts(text.match(WITH_MODEL), ['name', 'word', 'effort', 'query']));
@@ -97,7 +104,7 @@ const { provider, model, query, command } = message;
 let { viaSwitch } = message;
 
 if (command === 'new') {
-  forgetConversation(provider, chat);
+  for (const p of each(provider)) forgetConversation(p, chat);
   if (!query) answer(`[${NAMES[provider]} · new conversation · ${FREE}]\n\nStarted over. Your next ${provider}- message begins a new conversation with ${NAMES[provider]}.`);
 }
 if (command === 'on') {
@@ -109,6 +116,10 @@ if (hasFiles) answer(`[${NAMES[provider]} · not sent · ${FREE}]\n\nPictures an
 if (!query) pass();
 
 const before = earlier.map(read).filter((m) => m && m.provider === provider && m.query).map((m) => m.query);
-const r = await ask(provider, [...before, query].join('\n\n'), { model, chat, source: process.env.AI_BRIDGE_SOURCE || 'Claude Code hook' });
-const head = headline(r, ...(before.length ? [`answers your last ${before.length + 1} messages`] : []), ...(viaSwitch ? ['switched on'] : []), FREE);
-answer(r.ok ? `${head}\n\n${r.text.trim()}` : `${head} failed:\n${r.error}`);
+const extra = [...(before.length ? [`answers your last ${before.length + 1} messages`] : []), ...(viaSwitch ? ['switched on'] : []), FREE];
+const answers = await Promise.all(each(provider).map(async (p) => {
+  const r = await ask(p, [...before, query].join('\n\n'), { model, chat, source: process.env.AI_BRIDGE_SOURCE || 'Claude Code hook' });
+  const head = headline(r, ...extra);
+  return r.ok ? `${head}\n\n${r.text.trim()}` : `${head} failed:\n${r.error}`;
+}));
+answer(answers.join('\n\n---\n\n'));
