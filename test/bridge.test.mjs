@@ -38,13 +38,19 @@ if (q.includes('HANG')) {
 
 // A new home folder with the tools in ~/.local/bin, and the short PATH an app gets when it is not
 // started from a terminal: the bridge has to find the tools, and node for them, by itself.
-function computer({ agy = true, codex = true, settings, models } = {}) {
+function computer({ agy = true, codex = true, app = false, settings, models } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'bridge-test-'));
   const bin = join(home, '.local', 'bin'), data = join(home, 'data');
   mkdirSync(bin, { recursive: true });
   mkdirSync(data);
   for (const [name, code] of [['agy', agy && AGY], ['codex', codex && CODEX]]) {
     if (code) { writeFileSync(join(bin, name), code); chmodSync(join(bin, name), 0o755); }
+  }
+  if (app) {
+    const inside = join(home, 'Applications', 'Codex.app', 'Contents', 'Resources');
+    mkdirSync(inside, { recursive: true });
+    writeFileSync(join(inside, 'codex'), CODEX);
+    chmodSync(join(inside, 'codex'), 0o755);
   }
   if (settings) writeFileSync(join(data, 'settings.json'), JSON.stringify(settings));
   if (models) writeFileSync(join(data, 'models.json'), JSON.stringify(models));
@@ -127,6 +133,10 @@ test('both- asks both, and each keeps its own conversation', answers, async () =
 test('both- still answers when one tool is missing', answers, async () => {
   assert.match(await computer({ agy: false }).say('both- hi'), /ChatGPT heard: hi\n\n---\n\n\[Gemini · .*failed:\nAntigravity CLI \(agy\) was not found/);
   assert.match(await computer({ codex: false }).say('both- hi'), /failed:\nCodex was not found[\s\S]*---\n\n\[Gemini · [^\]]*\]\n\nGemini heard: hi/);
+});
+
+test('ChatGPT is found inside the Codex app when there is no codex command', answers, async () => {
+  assert.match(await computer({ codex: false, app: true }).say('chat- hi'), /ChatGPT heard: hi$/);
 });
 
 test('a message stopped before its answer is sent along with the next one', answers, async () => {

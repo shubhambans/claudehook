@@ -99,7 +99,12 @@ function findCodex() {
     const m = toml.match(/CODEX_CLI_PATH\s*=\s*['"]([^'"]+codex(?:\.exe)?)['"]/i);
     if (m && existsSync(m[1])) return m[1];
   } catch {}
-  if (!WINDOWS) return 'codex';
+  if (!WINDOWS) {
+    if (PATH.split(delimiter).some((d) => existsSync(join(d, 'codex')))) return 'codex';
+    // The Mac app keeps its own codex inside itself and doesn't put it on the PATH.
+    return ['/Applications', join(homedir(), 'Applications')]
+      .map((d) => join(d, 'Codex.app', 'Contents', 'Resources', 'codex')).find((p) => existsSync(p)) || 'codex';
+  }
   try {
     const r = spawnSync('powershell', ['-NoProfile', '-Command', '(Get-AppxPackage OpenAI.Codex | Select-Object -First 1).InstallLocation'], { encoding: 'utf8', windowsHide: true });
     const loc = (r.stdout || '').trim();
